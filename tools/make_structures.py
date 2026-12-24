@@ -12,8 +12,8 @@ import struct
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1] / "wayfarer_stones" / "data"
-# DataVersion of Minecraft 26.3: a template this new is read as it is.
-DATA_VERSION = 5023
+# DataVersion of Minecraft 26.4.1: a template this new is read as it is.
+DATA_VERSION = 5141
 # The village, and the block of the floor its stone stands on.
 VILLAGES = {
     "plains": "minecraft:cobblestone",
