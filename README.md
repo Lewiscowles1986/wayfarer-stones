@@ -23,9 +23,9 @@ The text is in English and Russian, following the game's language.
 
 |   |   |   |
 |---|---|---|
-|   | Ender Pearl |   |
-| Stone Bricks | Amethyst Shard | Stone Bricks |
-| Stone Bricks | Stone Bricks | Stone Bricks |
+| Stone | Stone | Stone |
+| Stone | Lodestone | Stone |
+| Stone | Stone | Stone |
 
 **Wayfarer's Scroll**, anywhere: Paper and an Ender Pearl.
 
