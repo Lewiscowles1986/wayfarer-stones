@@ -9,6 +9,9 @@ your world, activate them, and travel between the ones you know.
 - **Activate** a stone by right-clicking it once. It joins your list.
 - **Travel** by right-clicking a stone: pick a destination on the screen, or search for it. You land beside the stone, or
   on top if its sides are blocked. A stone with nowhere safe to land refuses the travel and charges nothing.
+- **The cost** is in experience levels, and most travels are free: under 1,000 blocks costs nothing, then a level, and
+  one more for each further 12,000 blocks, so only a haul of tens of thousands of blocks comes near the most a travel
+  can cost, 5 (at about 50,000 blocks). Between dimensions it is 3 levels, whatever the distance.
 - **Away from a stone**, a Wayfarer's Scroll opens the same screen from anywhere, and the travel uses it up.
 - **Villages** generated with the mod on have a stone of their own, of the plains, desert, savanna, snowy and taiga kinds.
   Anyone may break it, and only an operator renames it.
@@ -48,10 +51,10 @@ Each world keeps its settings in `horizon-wayfarer-stones/config.json`, in the w
 | Setting | Default | What it does |
 |---|---|---|
 | `xp_levels_cost` | 1 | Levels a travel costs (0: free) |
-| `blocks_per_level` | 500 | One more level per this many blocks (0: never) |
+| `blocks_per_level` | 12000 | One more level per this many blocks past the free ones (0: never) |
 | `max_levels_cost` | 5 | The most a travel costs (0: no limit) |
 | `cross_dimension_multiplier` | 3 | Multiplies the cost between dimensions |
-| `free_within_blocks` | 0 | Free within this many blocks (0: never) |
+| `free_within_blocks` | 1000 | Free within this many blocks (0: never) |
 | `cooldown_seconds` | 10 | Wait between travels (0: none) |
 | `warmup_seconds` | 0 | Stand still this long before travelling |
 | `owner_only_break` | true | Only the owner or an operator breaks a stone |

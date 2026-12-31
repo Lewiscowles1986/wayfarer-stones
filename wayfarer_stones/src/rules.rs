@@ -86,7 +86,8 @@ pub struct Config {
     pub cross_dimension_multiplier: u32,
     /// A travel shorter than this, in the same dimension, is free (0: never).
     pub free_within_blocks: u32,
-    /// One more level for each this many blocks, in the same dimension (0: never).
+    /// One more level for each this many blocks past the free ones, in the same
+    /// dimension (0: never).
     pub blocks_per_level: u32,
     /// The most a travel costs, whatever the distance (0: no limit).
     pub max_levels_cost: u32,
@@ -112,8 +113,8 @@ impl Default for Config {
         Self {
             xp_levels_cost: 1,
             cross_dimension_multiplier: 3,
-            free_within_blocks: 0,
-            blocks_per_level: 500,
+            free_within_blocks: 1000,
+            blocks_per_level: 12_000,
             max_levels_cost: 5,
             cooldown_seconds: 10,
             warmup_seconds: 0,
@@ -525,7 +526,8 @@ impl Registry {
                 return 0;
             }
             let per = f64::from(self.config.blocks_per_level);
-            let extra = if per > 0.0 { (far / per) as u32 } else { 0 };
+            let paid = far - free;
+            let extra = if per > 0.0 { (paid / per) as u32 } else { 0 };
             base.saturating_add(extra)
         };
         match self.config.max_levels_cost {
@@ -1913,19 +1915,23 @@ mod tests {
     }
 
     #[test]
-    fn the_cost_grows_with_distance_up_to_a_limit() {
+    fn the_cost_grows_only_past_the_free_distance() {
         let mut r = reg();
         let a = actor("a", 0);
         let w = r.place(OW, [0, 64, 0], &a, 0);
         let from = |x: f64| (OW, [x, 65.0, 0.5]);
-        assert_eq!(r.cost(from(100.0), &w), 1, "under 500 blocks: the base");
-        assert_eq!(r.cost(from(600.0), &w), 2, "one more per 500");
-        assert_eq!(r.cost(from(1600.0), &w), 4);
-        assert_eq!(r.cost(from(90000.0), &w), 5, "never past the limit");
+        assert_eq!(r.cost(from(100.0), &w), 0, "within 1,000 blocks: free");
+        assert_eq!(r.cost(from(999.0), &w), 0);
+        assert_eq!(r.cost(from(13_000.0), &w), 1, "then the base, past them");
+        assert_eq!(r.cost(from(25_000.0), &w), 2, "one more per 12,000");
+        assert_eq!(r.cost(from(37_000.0), &w), 3);
+        assert_eq!(r.cost(from(48_999.0), &w), 4);
+        assert_eq!(r.cost(from(50_000.0), &w), 5, "the limit, at 50,000");
+        assert_eq!(r.cost(from(900_000.0), &w), 5, "and never past it");
         r.config.max_levels_cost = 0;
-        assert_eq!(r.cost(from(5100.0), &w), 11, "no limit");
+        assert_eq!(r.cost(from(900_000.0), &w), 75, "no limit");
         r.config.blocks_per_level = 0;
-        assert_eq!(r.cost(from(5100.0), &w), 1, "flat");
+        assert_eq!(r.cost(from(50_000.0), &w), 1, "flat");
         // Across dimensions there is no distance; the limit still holds.
         r.config.max_levels_cost = 2;
         assert_eq!(r.cost((NETHER, [0.0, 0.0, 0.0]), &w), 2);
@@ -2027,14 +2033,23 @@ mod tests {
     }
 
     #[test]
+    fn a_far_haul_reaches_the_limit_and_across_dimensions_the_multiplier_does() {
+        let mut r = reg();
+        let w = r.place(OW, [50_000, 64, 0], &actor("a", 0), 0);
+        assert_eq!(r.cost((OW, [0.0, 65.0, 0.5]), &w), 5);
+        r.config.cross_dimension_multiplier = 10;
+        assert_eq!(r.cost((NETHER, [0.0, 0.0, 0.0]), &w), 5, "the limit holds");
+    }
+
+    #[test]
     fn cost_depends_on_dimension_and_distance() {
         let mut r = reg();
         let a = actor("a", 0);
         let w = r.place(OW, [100, 64, 0], &a, 0);
-        assert_eq!(r.cost((OW, [0.0, 64.0, 0.0]), &w), 1);
-        assert_eq!(r.cost((NETHER, [0.0, 64.0, 0.0]), &w), 3);
+        assert_eq!(r.cost((OW, [0.0, 64.0, 0.0]), &w), 0, "under 1,000: free");
+        assert_eq!(r.cost((OW, [1300.0, 64.0, 0.0]), &w), 1);
+        assert_eq!(r.cost((NETHER, [0.0, 64.0, 0.0]), &w), 3, "three times the base");
         r.config.free_within_blocks = 200;
-        assert_eq!(r.cost((OW, [0.0, 64.0, 0.0]), &w), 0);
         assert_eq!(r.cost((OW, [400.0, 64.0, 0.0]), &w), 1);
         r.config.xp_levels_cost = 0;
         assert_eq!(r.cost((NETHER, [0.0, 0.0, 0.0]), &w), 0);
