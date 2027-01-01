@@ -23,7 +23,9 @@ os.environ["HORIZON_HOME"] = GAME
 os.environ["MSYS_NO_PATHCONV"] = "1"
 sys.stdout.reconfigure(encoding="utf-8")
 WORLD = "wayfarer-port"
-DIR = os.path.join(GAME, "saves", WORLD, "horizon-wayfarer-stones")
+# An instance keeps its worlds in its own saves folder, a plain game folder in its own.
+SAVES = os.path.join(GAME, "instances", INSTANCE, "saves") if INSTANCE else os.path.join(GAME, "saves")
+DIR = os.path.join(SAVES, WORLD, "horizon-wayfarer-stones")
 STONE, TOP, SCROLL = "wayfarer_stones:wayfarer_stone", "wayfarer_stones:wayfarer_stone_top", "wayfarer_stones:wayfarers_scroll"
 failed = []
 
@@ -67,7 +69,7 @@ def position():
     return player.get("pos") or player.get("position")
 
 
-shutil.rmtree(os.path.join(GAME, "saves", WORLD), ignore_errors=True)
+shutil.rmtree(os.path.join(SAVES, WORLD), ignore_errors=True)
 subprocess.Popen([LAUNCHER, "play", "--instance", INSTANCE, "--version", VERSION, "--world", WORLD, "--creative",
                   "--arg", "--control", "--arg", "--seed", "--arg", "12345"],
                  env={k: v for k, v in os.environ.items() if k != "HORIZON_HOME"},

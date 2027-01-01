@@ -66,7 +66,7 @@ Each world keeps its settings in `horizon-wayfarer-stones/config.json`, in the w
 ## Good to know
 
 - The mod is one native package, `wayfarer_stones_native`: its code, textures, text, recipes and villages are all in
-  it. Install it, and the launcher builds it for your Horizon. 0.8.3 is built on Nightly 2026-12-24 (ee172b7), with
+  it. Install it, and the launcher builds it for your Horizon. 0.8.4 is built on Nightly 2026-12-24 (ee172b7), with
   Horizon's mod API.
 - **Coming from 0.7 or older:** update `wayfarer_stones_native` (launchers from 0.2.70 no longer load the old
   `.hnmod`), and remove the separate `wayfarer_stones` (assets) if you still have it: both use the `wayfarer_stones`
