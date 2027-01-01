@@ -76,10 +76,25 @@ impl Msg {
     }
 }
 
+/// The mod's own version, which a world's settings record: `Cargo.toml`'s, kept
+/// the same as `horizon-mod.toml`'s.
+pub fn mod_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
 /// `config.json`, written with its defaults the first time.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// The version that wrote this file. A file older than the mod takes the
+    /// mod's settings when it is loaded; empty for one written before this key,
+    /// whose text is older than any version (so its `default` is the field's, not
+    /// the struct's).
+    #[serde(default)]
+    pub version: String,
+    /// Whether a file older than the mod takes the mod's settings. False keeps
+    /// this world's own.
+    pub follow_mod_version: bool,
     /// Experience levels a travel costs (0: free).
     pub xp_levels_cost: u32,
     /// The cost is multiplied by this across dimensions.
@@ -111,6 +126,8 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            version: mod_version(),
+            follow_mod_version: true,
             xp_levels_cost: 1,
             cross_dimension_multiplier: 3,
             free_within_blocks: 1000,
@@ -123,6 +140,38 @@ impl Default for Config {
             travel_anywhere: false,
             max_stones_per_player: 0,
             name_pool: default_name_pool(),
+        }
+    }
+}
+
+/// Which of two versions is newer, by the numbers a version has (`0.8.10` is
+/// past `0.8.9`), and with a prerelease (`-rc.1`) before its release. Text that
+/// isn't numbers sorts before numbers, so a build's own version wins.
+fn version_key(v: &str) -> (Vec<u64>, bool) {
+    let (numbers, suffix) = v.trim().split_once('-').unwrap_or((v.trim(), ""));
+    let numbers = numbers
+        .split('.')
+        .map(|part| part.parse::<u64>().unwrap_or(0))
+        .collect();
+    // `true` for a release, which is past every prerelease of the same numbers.
+    (numbers, suffix.is_empty())
+}
+
+/// How a loaded `Config` gives way to the mod's own settings.
+impl Config {
+    /// Whether this file was written by an older version of the mod than the one
+    /// running now.
+    pub fn is_older_than_mod(&self) -> bool {
+        version_key(&self.version) < version_key(&mod_version())
+    }
+
+    /// The settings to run with: the mod's own when the file came from an older
+    /// version of it and the world follows the mod, else the file's.
+    pub fn upgraded(self) -> Self {
+        if self.follow_mod_version && self.is_older_than_mod() {
+            Self::default()
+        } else {
+            self
         }
     }
 }
@@ -2634,6 +2683,84 @@ mod tests {
         assert!(!moved(&from, (OW, [0.5, 64.0, 0.5])));
         assert!(moved(&from, (OW, [2.0, 64.0, 0.0])));
         assert!(moved(&from, (NETHER, [0.0, 64.0, 0.0])));
+    }
+
+    #[test]
+    fn versions_are_compared_by_their_numbers() {
+        assert!(version_key("0.8.3") < version_key("0.8.4"));
+        assert!(version_key("0.8.9") < version_key("0.8.10"), "not as text");
+        assert!(version_key("0.9.0") > version_key("0.8.99"));
+        assert!(version_key("1.0.0") > version_key("0.99.99"));
+        assert!(version_key("") < version_key("0.1.0"), "no version is oldest");
+        assert!(version_key("0.8.4-rc.1") < version_key("0.8.4"), "a prerelease first");
+    }
+
+    /// A `config.json` as an older version of the mod wrote it.
+    fn older_config() -> String {
+        serde_json::json!({
+            "version": "0.8.3",
+            "follow_mod_version": true,
+            "xp_levels_cost": 1,
+            "cross_dimension_multiplier": 3,
+            "free_within_blocks": 0,
+            "blocks_per_level": 500,
+            "max_levels_cost": 5,
+            "cooldown_seconds": 10,
+            "warmup_seconds": 0,
+            "owner_only_break": true,
+            "wayfarers_scroll": true,
+            "travel_anywhere": false,
+            "max_stones_per_player": 0,
+            "name_pool": ["Ashenvale"],
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn settings_from_an_older_mod_take_the_mods_own() {
+        let old: Config = serde_json::from_str(&older_config()).unwrap();
+        assert!(old.is_older_than_mod());
+        let up = old.clone().upgraded();
+        assert_eq!(up, Config::default());
+        assert_eq!(up.version, mod_version());
+        assert_eq!(up.free_within_blocks, 1000, "1,200 blocks now costs 1, not 3");
+        assert_eq!(up.blocks_per_level, 12_000);
+    }
+
+    #[test]
+    fn a_world_that_no_longer_follows_the_mod_keeps_its_settings() {
+        let mut old: Config = serde_json::from_str(&older_config()).unwrap();
+        old.follow_mod_version = false;
+        assert_eq!(old.clone().upgraded(), old, "its own numbers stay");
+        // And the same file, now the mod's own version, is left as it is.
+        let mut now = Config::default();
+        now.blocks_per_level = 500;
+        assert!(!now.is_older_than_mod());
+        assert_eq!(now.clone().upgraded().blocks_per_level, 500, "a player's own");
+        // A file with no version at all is from before the key: oldest.
+        let mut bare: Config = serde_json::from_str(r#"{"blocks_per_level": 500}"#).unwrap();
+        assert_eq!(bare.version, "", "serde's default: no version");
+        bare.follow_mod_version = true;
+        assert_eq!(bare.upgraded(), Config::default());
+    }
+
+    #[test]
+    fn the_code_and_the_package_share_one_version() {
+        // `horizon-mod.toml` names it for the launcher; the code stamps a world's
+        // settings with it.
+        let manifest = file("horizon-mod.toml");
+        let named = manifest
+            .lines()
+            .find_map(|l| l.strip_prefix("version = \""))
+            .and_then(|l| l.strip_suffix('"'))
+            .expect("a version in horizon-mod.toml");
+        assert_eq!(named, mod_version());
+        assert_eq!(named, env!("CARGO_PKG_VERSION"));
+        // Cargo names it too: a native mod takes no `[workspace]`, so the two are
+        // kept equal by this test rather than by one deriving from the other.
+        let toml = file("Cargo.toml");
+        assert!(toml.contains(&format!("version = \"{named}\"")), "{toml}");
+        assert!(!toml.contains("[workspace]"), "a native mod takes no workspace");
     }
 
     #[test]

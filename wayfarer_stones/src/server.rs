@@ -150,8 +150,15 @@ fn open(dir: PathBuf) -> State {
             c
         }
         Ok(Some(v)) => match serde_json::from_value::<rules::Config>(v.clone()) {
-            Ok(c) => {
-                // Settings a newer version added, so a player can find them.
+            Ok(mut c) => {
+                // A file from an older version of the mod takes the mod's own
+                // settings, unless the world follows them no longer; and settings
+                // a newer version added, so a player can find them.
+                if c.is_older_than_mod() {
+                    // The mod's own settings are what a file from before it carried.
+                    log::info!("[wayfarer_stones] older settings: {}", rules::mod_version());
+                    c = c.upgraded();
+                }
                 if serde_json::to_value(&c).is_ok_and(|now| now != v)
                     && let Err(e) = write_json(&config_path, &c)
                 {

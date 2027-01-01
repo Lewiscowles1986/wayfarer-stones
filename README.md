@@ -46,10 +46,15 @@ The text is in English and Russian, following the game's language.
 
 ## Settings
 
-Each world keeps its settings in `horizon-wayfarer-stones/config.json`, in the world's folder.
+Each world keeps its settings in `horizon-wayfarer-stones/config.json`, in the world's folder. The mod writes the
+file, and is the source of truth for it: a file from an older version of the mod takes the mod's own settings the
+next time its world is opened, and is written again with the version that did it (`version`). A world that has been
+tuned by hand can keep its numbers for good with `follow_mod_version: false`.
 
 | Setting | Default | What it does |
 |---|---|---|
+| `version` | the mod's | The mod version that last wrote these settings (set by the mod) |
+| `follow_mod_version` | true | An older file takes the mod's settings on load; false keeps this world's own |
 | `xp_levels_cost` | 1 | Levels a travel costs (0: free) |
 | `blocks_per_level` | 12000 | One more level per this many blocks past the free ones (0: never) |
 | `max_levels_cost` | 5 | The most a travel costs (0: no limit) |
